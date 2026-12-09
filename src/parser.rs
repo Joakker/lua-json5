@@ -148,8 +148,8 @@ fn parse_pair(pair: Pair<Rule>) -> Value {
                 let name = {
                     let pair = inner_rule.next().unwrap();
                     match pair.as_rule() {
-                        Rule::identifier => pair.as_str().to_string(),
-                        Rule::string => parse_str(pair),
+                        // an unquoted key can have \uXXXX escapes too
+                        Rule::identifier | Rule::string => parse_str(pair),
                         _ => unreachable!(),
                     }
                 };
@@ -163,6 +163,32 @@ fn parse_pair(pair: Pair<Rule>) -> Value {
             Value::Object(m)
         }
         _ => unreachable!(),
+    }
+}
+
+#[test]
+fn test_identifier_key() {
+    let cases = [
+        ("{\\u0061b: 1}", "ab"),
+        ("{a\\u0062: 1}", "ab"),
+        ("{\\u0024: 1}", "$"),
+        // U+093E and U+0BC8 are spacing marks (Mc)
+        ("{नाम: 1}", "नाम"),
+        ("{கை: 1}", "கை"),
+    ];
+    for (input, expected) in cases {
+        let mut pairs = Json5Parser::parse(Rule::text, input).unwrap();
+        match parse_pair(pairs.next().unwrap()) {
+            Value::Object(o) => {
+                let keys: Vec<&str> = o.keys().map(String::as_str).collect();
+                assert_eq!(keys, [expected], "{input}");
+            }
+            _ => panic!("{input} is not an object"),
+        }
+    }
+    // diacritics, but not identifier characters
+    for input in ["{a^b: 1}", "{a`b: 1}", "{a¨b: 1}"] {
+        assert!(Json5Parser::parse(Rule::text, input).is_err(), "{input}");
     }
 }
 

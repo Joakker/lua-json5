@@ -59,7 +59,7 @@ identifier_part = _{
   identifier_start |
   &(
     NONSPACING_MARK |
-    DIACRITIC | // not sure about this, spec says "Combining spacing mark (Mc)"
+    SPACING_MARK |
     DECIMAL_NUMBER |
     CONNECTOR_PUNCTUATION |
     "\u{200C}" |
